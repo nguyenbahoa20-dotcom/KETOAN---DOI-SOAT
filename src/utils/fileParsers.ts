@@ -1,8 +1,11 @@
 import * as XLSX from 'xlsx';
 import { XMLParser } from 'fast-xml-parser';
 import mammoth from 'mammoth';
+import * as pdfjsLib from 'pdfjs-dist';
 import { FileDataInfo, FileFormat } from '../types';
 import { parseFinancialNumber } from './dataNormalizer';
+
+pdfjsLib.GlobalWorkerOptions.workerSrc = new URL('pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url).toString();
 
 /**
  * Parses uploaded files based on their extension / format
@@ -15,12 +18,14 @@ export async function parseUploadedFile(file: File): Promise<FileDataInfo> {
     return parseExcelFile(file);
   } else if (ext === 'xml') {
     return parseXmlInvoiceFile(file);
+  } else if (ext === 'pdf') {
+    return parsePdfFile(file);
   } else if (ext === 'docx') {
     return parseWordFile(file);
   } else if (['txt'].includes(ext)) {
     return parseTextFile(file);
   }
-  throw new Error(`Định dạng .${ext || 'không xác định'} chưa được hỗ trợ. Hãy dùng XLSX, XLS, CSV, XML, DOCX hoặc TXT.`);
+  throw new Error(`Định dạng .${ext || 'không xác định'} chưa được hỗ trợ. Hãy dùng XLSX, XLS, CSV, XML, PDF, DOCX hoặc TXT.`);
 }
 
 /**
@@ -182,6 +187,72 @@ function flattenObject(obj: any, prefix = ''): Record<string, any> {
     }
   }
   return result;
+}
+
+/**
+ * PDF Parser (.pdf): extracts selectable text locally in the browser.
+ * Scanned/image-only PDFs need OCR and are reported clearly to the user.
+ */
+export async function parsePdfFile(file: File): Promise<FileDataInfo> {
+  const data = new Uint8Array(await file.arrayBuffer());
+  let pdf: Awaited<ReturnType<typeof pdfjsLib.getDocument>['promise']>;
+  try {
+    pdf = await pdfjsLib.getDocument({ data }).promise;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : '';
+    if (/password/i.test(message)) {
+      throw new Error('PDF được bảo vệ bằng mật khẩu. Hãy mở khóa tệp rồi tải lại.');
+    }
+    throw new Error('Không thể mở tệp PDF. Hãy kiểm tra tệp có bị hỏng hoặc được xuất đúng định dạng PDF không.');
+  }
+
+  const rawTextPages: string[] = [];
+  const rawRows: Record<string, any>[] = [];
+  let lineNumber = 0;
+
+  for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
+    const page = await pdf.getPage(pageNumber);
+    const content = await page.getTextContent();
+    const items = content.items.filter(
+      (item: any) => typeof item.str === 'string' && item.str.trim().length > 0
+    ) as Array<{ str: string; transform: number[] }>;
+
+    const lines: Array<{ y: number; parts: Array<{ x: number; text: string }> }> = [];
+    for (const item of items) {
+      const x = item.transform?.[4] ?? 0;
+      const y = item.transform?.[5] ?? 0;
+      let line = lines.find((candidate) => Math.abs(candidate.y - y) <= 2);
+      if (!line) {
+        line = { y, parts: [] };
+        lines.push(line);
+      }
+      line.parts.push({ x, text: item.str.trim() });
+    }
+
+    lines.sort((a, b) => b.y - a.y);
+    const pageLines = lines
+      .map((line) => line.parts.sort((a, b) => a.x - b.x).map((part) => part.text).join(' ').trim())
+      .filter(Boolean);
+    rawTextPages.push(pageLines.join('\\n'));
+    for (const text of pageLines) {
+      lineNumber++;
+      rawRows.push({ 'Dòng STT': lineNumber, 'Trang PDF': pageNumber, 'Nội dung Dòng': text });
+    }
+  }
+
+  const rawText = rawTextPages.join('\\n');
+  if (rawRows.length === 0) {
+    throw new Error('PDF không có văn bản để đọc. Có thể đây là PDF scan/ảnh; hiện ứng dụng chưa hỗ trợ OCR. Hãy dùng PDF có thể chọn văn bản hoặc chuyển OCR sang PDF có lớp văn bản.');
+  }
+
+  return {
+    name: file.name,
+    size: file.size,
+    format: 'pdf',
+    rawText,
+    headers: ['Dòng STT', 'Trang PDF', 'Nội dung Dòng'],
+    rawRows,
+  };
 }
 
 /**

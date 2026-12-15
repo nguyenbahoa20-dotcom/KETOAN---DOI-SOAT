@@ -1,6 +1,6 @@
 {
   "name": "Phần Mềm Đối Soát Toàn Diện Kế Toán",
-  "description": "Hệ thống đối soát chứng từ, hóa đơn và bảng kê kế toán từ Excel, CSV, XML, DOCX và TXT; phát hiện chênh lệch và xuất báo cáo Excel.",
+  "description": "Hệ thống đối soát chứng từ, hóa đơn và bảng kê kế toán từ Excel, CSV, XML, PDF có văn bản, DOCX và TXT; phát hiện chênh lệch và xuất báo cáo Excel.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

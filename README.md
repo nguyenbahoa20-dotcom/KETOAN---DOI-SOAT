@@ -7,10 +7,11 @@
 - Excel: `.xlsx`, `.xls`
 - CSV: `.csv`
 - Hóa đơn XML: `.xml`
+- PDF có lớp văn bản: `.pdf` (trích xuất trong trình duyệt; PDF scan/ảnh cần OCR)
 - Word: `.docx`
 - Văn bản thuần: `.txt`
 
-Tệp PDF và Word `.doc` chưa được hỗ trợ.
+Word `.doc` chưa được hỗ trợ.
 
 ## Chạy ứng dụng
 
