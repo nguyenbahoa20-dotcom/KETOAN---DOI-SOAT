@@ -206,50 +206,83 @@ export async function parsePdfFile(file: File): Promise<FileDataInfo> {
     throw new Error('Không thể mở tệp PDF. Hãy kiểm tra tệp có bị hỏng hoặc được xuất đúng định dạng PDF không.');
   }
 
+  let ocrWorker: import('tesseract.js').Worker | null = null;
   const rawTextPages: string[] = [];
   const rawRows: Record<string, any>[] = [];
   let lineNumber = 0;
 
-  for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
-    const page = await pdf.getPage(pageNumber);
-    const content = await page.getTextContent();
-    const items = content.items.filter(
-      (item: any) => typeof item.str === 'string' && item.str.trim().length > 0
-    ) as Array<{ str: string; transform: number[] }>;
+  try {
+    for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
+      const page = await pdf.getPage(pageNumber);
+      const content = await page.getTextContent();
+      const items = content.items.filter(
+        (item: any) => typeof item.str === 'string' && item.str.trim().length > 0
+      ) as Array<{ str: string; transform: number[] }>;
 
-    const lines: Array<{ y: number; parts: Array<{ x: number; text: string }> }> = [];
-    for (const item of items) {
-      const x = item.transform?.[4] ?? 0;
-      const y = item.transform?.[5] ?? 0;
-      let line = lines.find((candidate) => Math.abs(candidate.y - y) <= 2);
-      if (!line) {
-        line = { y, parts: [] };
-        lines.push(line);
+      const lines: Array<{ y: number; parts: Array<{ x: number; text: string }> }> = [];
+      for (const item of items) {
+        const x = item.transform?.[4] ?? 0;
+        const y = item.transform?.[5] ?? 0;
+        let line = lines.find((candidate) => Math.abs(candidate.y - y) <= 2);
+        if (!line) {
+          line = { y, parts: [] };
+          lines.push(line);
+        }
+        line.parts.push({ x, text: item.str.trim() });
       }
-      line.parts.push({ x, text: item.str.trim() });
-    }
 
-    lines.sort((a, b) => b.y - a.y);
-    const pageLines = lines
-      .map((line) => line.parts.sort((a, b) => a.x - b.x).map((part) => part.text).join(' ').trim())
-      .filter(Boolean);
-    rawTextPages.push(pageLines.join('\\n'));
-    for (const text of pageLines) {
-      lineNumber++;
-      rawRows.push({ 'Dòng STT': lineNumber, 'Trang PDF': pageNumber, 'Nội dung Dòng': text });
+      lines.sort((a, b) => b.y - a.y);
+      let pageLines = lines
+        .map((line) => line.parts.sort((a, b) => a.x - b.x).map((part) => part.text).join(' ').trim())
+        .filter(Boolean);
+
+      // OCR only pages without a usable text layer. The document stays in this browser.
+      if (pageLines.join(' ').replace(/\\s/g, '').length < 12) {
+        try {
+          if (!ocrWorker) {
+            const { createWorker } = await import('tesseract.js');
+            ocrWorker = await createWorker('vie+eng', 1);
+          }
+          const viewport = page.getViewport({ scale: 2 });
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.ceil(viewport.width);
+          canvas.height = Math.ceil(viewport.height);
+          const context = canvas.getContext('2d');
+          if (!context) throw new Error('Trình duyệt không tạo được vùng ảnh để OCR.');
+          await page.render({ canvas, canvasContext: context, viewport }).promise;
+          const result = await ocrWorker.recognize(canvas);
+          pageLines = result.data.text
+            .split(/\\r?\\n/)
+            .map((line) => line.trim())
+            .filter(Boolean);
+          canvas.width = 0;
+          canvas.height = 0;
+        } catch (error) {
+          console.error('PDF OCR failed:', error);
+          throw new Error('Không thể OCR PDF scan. Hãy kiểm tra kết nối mạng để tải bộ nhận dạng tiếng Việt, rồi thử lại.');
+        }
+      }
+
+      rawTextPages.push(pageLines.join('\\n'));
+      for (const text of pageLines) {
+        lineNumber++;
+        rawRows.push({ 'Dòng STT': lineNumber, 'Trang PDF': pageNumber, 'Nội dung Dòng': text });
+      }
     }
+  } finally {
+    if (ocrWorker) await ocrWorker.terminate();
+    await pdf.destroy();
   }
 
-  const rawText = rawTextPages.join('\\n');
   if (rawRows.length === 0) {
-    throw new Error('PDF không có văn bản để đọc. Có thể đây là PDF scan/ảnh; hiện ứng dụng chưa hỗ trợ OCR. Hãy dùng PDF có thể chọn văn bản hoặc chuyển OCR sang PDF có lớp văn bản.');
+    throw new Error('PDF không có văn bản để đọc. Tệp có thể trống hoặc hình ảnh quá mờ để OCR.');
   }
 
   return {
     name: file.name,
     size: file.size,
     format: 'pdf',
-    rawText,
+    rawText: rawTextPages.join('\\n'),
     headers: ['Dòng STT', 'Trang PDF', 'Nội dung Dòng'],
     rawRows,
   };
