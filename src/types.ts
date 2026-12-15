@@ -1,4 +1,4 @@
-export type FileFormat = 'excel' | 'xml' | 'word' | 'text';
+export type FileFormat = 'excel' | 'xml' | 'word' | 'pdf' | 'text';
 
 export type DiffMode = 'auto' | 'primary_key' | 'row_by_row' | 'text_clause';
 
