@@ -195,10 +195,17 @@ function flattenObject(obj: any, prefix = ''): Record<string, any> {
  */
 export async function parsePdfFile(file: File): Promise<FileDataInfo> {
   const data = new Uint8Array(await file.arrayBuffer());
+  const loadingTask = pdfjsLib.getDocument({ data });
   let pdf: Awaited<ReturnType<typeof pdfjsLib.getDocument>['promise']>;
   try {
-    pdf = await pdfjsLib.getDocument({ data }).promise;
+    pdf = await loadingTask.promise;
   } catch (error) {
+    // PDFDocumentLoadingTask owns destroy(); the document proxy does not.
+    try {
+      await loadingTask.destroy();
+    } catch {
+      // Preserve the user-facing PDF loading error if cleanup also fails.
+    }
     const message = error instanceof Error ? error.message : '';
     if (/password/i.test(message)) {
       throw new Error('PDF được bảo vệ bằng mật khẩu. Hãy mở khóa tệp rồi tải lại.');
@@ -270,8 +277,12 @@ export async function parsePdfFile(file: File): Promise<FileDataInfo> {
       }
     }
   } finally {
-    if (ocrWorker) await ocrWorker.terminate();
-    await pdf.destroy();
+    // Always release the OCR worker and PDF loading task, even if one cleanup fails.
+    try {
+      if (ocrWorker) await ocrWorker.terminate();
+    } finally {
+      await loadingTask.destroy();
+    }
   }
 
   if (rawRows.length === 0) {
