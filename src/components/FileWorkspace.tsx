@@ -119,7 +119,7 @@ export const FileWorkspace: React.FC<FileWorkspaceProps> = ({
           >
             <Upload className="w-4 h-4 text-slate-400 group-hover:text-emerald-600" />
             <p className="text-xs font-semibold text-slate-600 group-hover:text-emerald-700">
-              Bấm hoặc kéo thả để tải File A (Excel, XML, DOCX, CSV, TXT)
+              Bấm hoặc kéo thả để tải File A (Excel, XML, PDF, DOCX, CSV, TXT)
             </p>
           </div>
         )}
@@ -127,7 +127,7 @@ export const FileWorkspace: React.FC<FileWorkspaceProps> = ({
         <input
           ref={inputRefA}
           type="file"
-          accept=".xlsx,.xls,.csv,.xml,.docx,.txt"
+          accept=".xlsx,.xls,.csv,.xml,.pdf,.docx,.txt"
           onChange={(e) => {
             const file = e.target.files?.[0];
             if (file) onFileUploadA(file);
@@ -212,7 +212,7 @@ export const FileWorkspace: React.FC<FileWorkspaceProps> = ({
           >
             <Upload className="w-4 h-4 text-slate-400 group-hover:text-blue-600" />
             <p className="text-xs font-semibold text-slate-600 group-hover:text-blue-700">
-              Bấm hoặc kéo thả để tải File B (Excel, XML, DOCX, CSV, TXT)
+              Bấm hoặc kéo thả để tải File B (Excel, XML, PDF, DOCX, CSV, TXT)
             </p>
           </div>
         )}
