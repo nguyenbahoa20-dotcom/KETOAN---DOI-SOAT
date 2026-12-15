@@ -237,7 +237,7 @@ export async function parsePdfFile(file: File): Promise<FileDataInfo> {
         .filter(Boolean);
 
       // OCR only pages without a usable text layer. The document stays in this browser.
-      if (pageLines.join(' ').replace(/\\s/g, '').length < 12) {
+      if (pageLines.join(' ').replace(/\s/g, '').length < 12) {
         try {
           if (!ocrWorker) {
             const { createWorker } = await import('tesseract.js');
@@ -252,7 +252,7 @@ export async function parsePdfFile(file: File): Promise<FileDataInfo> {
           await page.render({ canvas, canvasContext: context, viewport }).promise;
           const result = await ocrWorker.recognize(canvas);
           pageLines = result.data.text
-            .split(/\\r?\\n/)
+            .split(/\r?\n/)
             .map((line) => line.trim())
             .filter(Boolean);
           canvas.width = 0;
@@ -263,7 +263,7 @@ export async function parsePdfFile(file: File): Promise<FileDataInfo> {
         }
       }
 
-      rawTextPages.push(pageLines.join('\\n'));
+      rawTextPages.push(pageLines.join('\n'));
       for (const text of pageLines) {
         lineNumber++;
         rawRows.push({ 'Dòng STT': lineNumber, 'Trang PDF': pageNumber, 'Nội dung Dòng': text });
@@ -282,7 +282,7 @@ export async function parsePdfFile(file: File): Promise<FileDataInfo> {
     name: file.name,
     size: file.size,
     format: 'pdf',
-    rawText: rawTextPages.join('\\n'),
+    rawText: rawTextPages.join('\n'),
     headers: ['Dòng STT', 'Trang PDF', 'Nội dung Dòng'],
     rawRows,
   };
