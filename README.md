@@ -7,7 +7,7 @@
 - Excel: `.xlsx`, `.xls`
 - CSV: `.csv`
 - Hóa đơn XML: `.xml`
-- PDF có lớp văn bản: `.pdf` (trích xuất trong trình duyệt; PDF scan/ảnh cần OCR)
+- PDF: `.pdf` (trích xuất lớp văn bản; PDF scan được OCR tiếng Việt trong trình duyệt). OCR tải engine và dữ liệu ngôn ngữ từ CDN khi cần; nội dung PDF vẫn được xử lý cục bộ, không gửi lên máy chủ.
 - Word: `.docx`
 - Văn bản thuần: `.txt`
 
