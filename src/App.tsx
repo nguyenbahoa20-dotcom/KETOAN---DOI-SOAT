@@ -15,7 +15,6 @@ import { NormalizationToolbar } from './components/NormalizationToolbar';
 import { DiffTableView } from './components/DiffTableView';
 import { TextWordDiffView } from './components/TextWordDiffView';
 import { AiTaxAdvisorModal } from './components/AiTaxAdvisorModal';
-import { PythonScriptGeneratorModal } from './components/PythonScriptGeneratorModal';
 import { FileCheck2, Info, Layers } from 'lucide-react';
 
 export default function App() {
@@ -45,7 +44,6 @@ export default function App() {
 
   // Modals
   const [isAiModalOpen, setIsAiModalOpen] = useState(false);
-  const [isPythonModalOpen, setIsPythonModalOpen] = useState(false);
 
   // Auto-load initial sample dataset on mount
   useEffect(() => {
@@ -255,13 +253,10 @@ export default function App() {
     <div className="min-h-screen bg-slate-100 text-slate-900 font-sans selection:bg-emerald-600 selection:text-white flex flex-col">
       {/* NAVBAR */}
       <Navbar
-        onSelectPreset={loadPresetDataset}
-        onOpenPythonCode={() => setIsPythonModalOpen(true)}
         onOpenAiAnalysis={() => setIsAiModalOpen(true)}
         onExportExcel={handleExportExcel}
         onReset={handleReset}
         hasData={!!fileA && !!fileB}
-        selectedPresetId={activePresetId}
       />
 
       {/* MAIN CONTENT CONTAINER */}
@@ -348,7 +343,7 @@ export default function App() {
             <Layers className="w-10 h-10 text-slate-400 mx-auto mb-2" />
             <h3 className="text-sm font-bold text-slate-800">Vui lòng chọn hoặc nạp đủ cả 2 File (A và B)</h3>
             <p className="text-xs text-slate-500 mt-1 max-w-lg mx-auto">
-              Hoặc bấm nút <strong className="text-emerald-700">"Nạp Mẫu Chứng Từ"</strong> ở góc trên thanh công cụ để trải nghiệm ngay mẫu XML Hóa đơn, Sao kê Ngân hàng, hoặc Hợp đồng Word.
+              Tải lên một tệp ở File A và một tệp ở File B để bắt đầu đối soát.
             </p>
           </div>
         )}
@@ -362,12 +357,6 @@ export default function App() {
         results={reconciliationResults}
         fileAName={fileA?.name || 'File A'}
         fileBName={fileB?.name || 'File B'}
-      />
-
-      {/* PYTHON SCRIPT GENERATOR MODAL */}
-      <PythonScriptGeneratorModal
-        isOpen={isPythonModalOpen}
-        onClose={() => setIsPythonModalOpen(false)}
       />
 
       {/* FOOTER */}
